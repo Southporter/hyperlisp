@@ -1,18 +1,21 @@
 const std = @import("std");
 const Value = @import("values.zig").Value;
 const Ast = @import("Parser.zig").Ast;
+const Env = @import("Env.zig");
+const log = std.log.scoped(.builtins);
 
 pub const NativeFnError = error{
     InvalidArgs,
+    BadArity,
     DivideByZero,
     Unknown,
-};
-pub const NativeFn = *const fn (allocator: std.mem.Allocator, args: Ast) NativeFnError!Value;
+} || std.mem.Allocator.Error;
+pub const NativeFn = *const fn (env: *Env, args: Ast) NativeFnError!Value;
 
-pub fn add(allocator: std.mem.Allocator, args: Ast) NativeFnError!Value {
-    _ = allocator;
+pub fn add(env: *Env, args: Ast) NativeFnError!Value {
+    _ = env;
     if (args.tree.len < 2) {
-        return error.InvalidArgs;
+        return error.BadArity;
     }
 
     var sum = args.tree.get(0);
@@ -44,10 +47,10 @@ pub fn add(allocator: std.mem.Allocator, args: Ast) NativeFnError!Value {
     return sum;
 }
 
-pub fn sub(allocator: std.mem.Allocator, args: Ast) NativeFnError!Value {
-    _ = allocator;
+pub fn sub(env: *Env, args: Ast) NativeFnError!Value {
+    _ = env;
     if (args.tree.len < 2) {
-        return error.InvalidArgs;
+        return error.BadArity;
     }
 
     var sum = args.tree.get(0);
@@ -79,10 +82,10 @@ pub fn sub(allocator: std.mem.Allocator, args: Ast) NativeFnError!Value {
     return sum;
 }
 
-pub fn mul(allocator: std.mem.Allocator, args: Ast) NativeFnError!Value {
-    _ = allocator;
+pub fn mul(env: *Env, args: Ast) NativeFnError!Value {
+    _ = env;
     if (args.tree.len < 2) {
-        return error.InvalidArgs;
+        return error.BadArity;
     }
 
     var sum = args.tree.get(0);
@@ -114,10 +117,10 @@ pub fn mul(allocator: std.mem.Allocator, args: Ast) NativeFnError!Value {
     return sum;
 }
 
-pub fn div(allocator: std.mem.Allocator, args: Ast) NativeFnError!Value {
-    _ = allocator;
+pub fn div(env: *Env, args: Ast) NativeFnError!Value {
+    _ = env;
     if (args.tree.len < 2) {
-        return error.InvalidArgs;
+        return error.BadArity;
     }
 
     var sum = args.tree.get(0);
@@ -153,4 +156,26 @@ pub fn div(allocator: std.mem.Allocator, args: Ast) NativeFnError!Value {
         }
     }
     return sum;
+}
+
+pub fn def(env: *Env, args: Ast) NativeFnError!Value {
+    if (args.tree.len != 3) {
+        log.debug("Bad arity: {d}", .{args.tree.len});
+        return error.BadArity;
+    }
+    const first = args.tree.get(0);
+    log.debug("First arg: {any}", .{first});
+    const name = args.tree.get(1);
+    log.debug("name arg: {any}", .{name});
+    const value = args.tree.get(2);
+    log.debug("value arg: {any}", .{value});
+    if (name.tag != .symbol) {
+        return error.InvalidArgs;
+    }
+    switch (value.tag) {
+        .int => try env.addSymbol(i64, name.data.symbol.id, value.data.int),
+        .float => try env.addSymbol(f64, name.data.symbol.id, value.data.float),
+        else => return error.InvalidArgs,
+    }
+    return Value.Nil;
 }

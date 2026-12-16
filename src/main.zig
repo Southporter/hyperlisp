@@ -50,8 +50,8 @@ pub fn main() !void {
     }
 }
 
-fn print(allocator: std.mem.Allocator, ast: lib.Parser.Ast) lib.NativeFnError!lib.Value {
-    _ = allocator;
+fn print(env: *lib.Env, ast: lib.Parser.Ast) lib.NativeFnError!lib.Value {
+    _ = env;
     const stdout = std.io.getStdOut().writer();
     lib.print(stdout, ast) catch return lib.NativeFnError.Unknown;
     return lib.Value.Nil;

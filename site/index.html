@@ -7,6 +7,16 @@
     <body>
         <h1>Welcome to My Basic HTML Page</h1>
         <p>This is a simple HTML page created as an example.</p>
+        <form>
+            <textarea
+                id="lisp-editor"
+                rows="10"
+                cols="50"
+                style="font-family: monospace"
+            ></textarea>
+            <button type="submit">Run</button>
+        </form>
+        <p id="log"></p>
 
         <script is="grid-script" type="text/hyperlisp">
             (print (1 2 3))
@@ -16,7 +26,13 @@
             customElements.define("grid-script", GridScript, {
                 extends: "script",
             });
+
+            let form = document.getElementById("lisp-editor");
+            form.addEventListener("submit", (e) => {
+                e.preventDefault();
+                const lispCode = document.getElementById("lisp-editor").value;
+                window.HYPERLISP.run(lispCode);
+            });
         </script>
-        <grid-script></grid-script>
     </body>
 </html>

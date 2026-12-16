@@ -94,9 +94,13 @@ pub const Tokenizer = struct {
                     result.loc.start = self.index;
                     continue :state .start;
                 },
-                '"', '\'' => |c| {
+                '\'' => {
+                    result.tag = .quote;
+                    self.index += 1;
+                },
+                '"' => {
                     result.tag = .string;
-                    open_tag = c;
+                    open_tag = '"';
                     continue :state .string;
                 },
 
@@ -148,13 +152,18 @@ pub const Tokenizer = struct {
             .symbol => {
                 self.index += 1;
                 switch (self.buffer[self.index]) {
-                    'a'...'z', 'A'...'Z', '_', '0'...'9' => continue :state .symbol,
-                    else => {
+                    0 => {
+                        if (self.index != self.buffer.len) {
+                            continue :state .invalid;
+                        }
+                    },
+                    ' ', '\n', '\t', '\r', '(', ')', '{', '}', '[', ']' => {
                         const ident = self.buffer[result.loc.start..self.index];
                         if (Token.getKeyword(ident)) |tag| {
                             result.tag = tag;
                         }
                     },
+                    else => continue :state .symbol,
                 }
             },
 
@@ -173,9 +182,9 @@ pub const Tokenizer = struct {
                     '"' => if (open_tag == '"') {
                         self.index += 1;
                     } else continue :state .string,
-                    '\'' => if (open_tag == '\'') {
-                        self.index += 1;
-                    } else continue :state .string,
+                    // '\'' => if (open_tag == '\'') {
+                    //     self.index += 1;
+                    // } else continue :state .string,
                     0x01...0x09, 0x0b...0x1f, 0x7f => {
                         continue :state .invalid;
                     },

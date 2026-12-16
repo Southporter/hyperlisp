@@ -14,6 +14,7 @@ pub const Value = struct {
     pub const Tag = enum {
         nil,
         true,
+        quote,
         int,
         float,
         char,
@@ -35,6 +36,7 @@ pub const Value = struct {
     pub const Data = union(enum) {
         nil: void,
         true: void,
+        quote: void,
         int: i64,
         float: f64,
         char: u32,

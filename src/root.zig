@@ -27,6 +27,8 @@ pub fn eval(env: Env, allocator: std.mem.Allocator, input: [:0]const u8) !Parser
         .string_bytes = list.string_bytes,
         .symbol_pool = list.symbol_pool,
     };
+    errdefer res.deinit(allocator);
+
     try evalElement(env, list, 0, &res);
     return res;
 }
@@ -43,6 +45,38 @@ fn evalElement(env: Env, ast: Parser.Ast, offset: usize, result: *Parser.Ast) !v
         .float => result.tree.append(env.allocator, Value{ .tag = .float, .data = .{ .float = data[offset].float } }),
         .char => result.tree.append(env.allocator, Value{ .tag = .char, .data = .{ .char = data[offset].char } }),
         .string => result.tree.append(env.allocator, Value{ .tag = .string, .data = .{ .string = data[offset].string } }),
+        .quote => {
+            const next = tags[offset + 1];
+            log.debug("Quoting {s}", .{@tagName(next)});
+            switch (next) {
+                .list => {
+                    // Copy all the elements of the list
+                    const d = data[offset + 1];
+                    var sub_offset = offset + 1;
+                    while (sub_offset < d.list.next) : (sub_offset += 1) {
+                        try result.tree.append(env.allocator, ast.tree.get(sub_offset));
+                    }
+                },
+                else => {
+                    try result.tree.append(env.allocator, ast.tree.get(offset + 1));
+                },
+            }
+        },
+        .symbol => {
+            const d = data[offset];
+            const entry = env.get(d.symbol.id);
+            if (entry) |sym| {
+                try switch (sym.tag) {
+                    .nil => result.tree.append(env.allocator, Value.Nil),
+                    .true => result.tree.append(env.allocator, Value.True),
+                    .int => result.tree.append(env.allocator, Value{ .tag = .int, .data = .{ .int = env.ints.items[sym.data.int] } }),
+                    .float => result.tree.append(env.allocator, Value{ .tag = .float, .data = .{ .float = env.floats.items[sym.data.float] } }),
+                    else => return error.SymbolNotAValue,
+                };
+            } else {
+                try result.tree.append(env.allocator, Value.Nil);
+            }
+        },
         .list => {
             const d = data[offset];
             if (tags[offset + 1] != .symbol) {
@@ -69,13 +103,13 @@ fn evalElement(env: Env, ast: Parser.Ast, offset: usize, result: *Parser.Ast) !v
             switch (entry.tag) {
                 .lambda => {
                     const lambda = entry.data.lambda;
-                    try result.tree.append(env.allocator, try lambda(env.allocator, args));
+                    var e = env;
+                    try result.tree.append(env.allocator, try lambda(&e, args));
                 },
                 .extern_fn => return error.NotImplemented,
                 else => return error.SymbolNotAFunction,
             }
         },
-        else => unreachable,
     };
 }
 
@@ -97,6 +131,10 @@ fn printElement(writer: anytype, offset: usize, tags: []Value.Tag, data: []Value
     switch (node) {
         .nil, .true => {
             try writer.writeAll(@tagName(node));
+        },
+        .quote => {
+            _ = try writer.write("'");
+            try printElement(writer, offset + 1, tags, data, bytes, .first);
         },
         .symbol => {
             const d = data[offset];

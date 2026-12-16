@@ -84,7 +84,7 @@ pub fn parse(self: *Parser) !Ast {
                     .data = .{ .true = {} },
                 });
             },
-            .quote, .comma => {
+            .comma => {
                 return error.Unimplemented;
             },
             .symbol => {
@@ -152,6 +152,13 @@ pub fn parse(self: *Parser) !Ast {
                     },
                 });
             },
+            .quote => {
+                self.addListItem();
+                try self.ast.tree.append(self.allocator, .{
+                    .tag = .quote,
+                    .data = .{ .quote = {} },
+                });
+            },
             .l_brace => {
                 self.addListItem();
                 const nodeIndex = self.ast.tree.items(.tag).len;
@@ -201,7 +208,7 @@ pub fn parse(self: *Parser) !Ast {
                     Token.Tag.r_bracket => .bracket,
                     else => unreachable,
                 };
-                const last = self.unclosed.popOrNull();
+                const last = self.unclosed.pop();
                 if (last) |opened| {
                     log.debug("closing {s} at {d}", .{ @tagName(opened.tag), opened.node });
                     if (opened.tag != opening_tag) return error.Unclosed;

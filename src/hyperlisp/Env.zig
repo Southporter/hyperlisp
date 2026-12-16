@@ -9,6 +9,7 @@ allocator: std.mem.Allocator,
 entries: std.MultiArrayList(Entry) = .empty,
 floats: std.ArrayListUnmanaged(f64) = .empty,
 ints: std.ArrayListUnmanaged(i64) = .empty,
+scopes: std.ArrayListUnmanaged(usize) = .empty,
 
 pub const Entry = struct {
     key: u64,
@@ -71,16 +72,20 @@ pub fn add(
     name: []const u8,
     value: T,
 ) !void {
+    return env.addSymbol(T, Hashing.hash(name), value);
+}
+
+pub fn addSymbol(env: *Env, comptime T: type, id: u64, value: T) !void {
     switch (@typeInfo(T)) {
-        .Int => try addInt(env, Hashing.hash(name), value),
-        .Float => try addFloat(env, Hashing.hash(name), value),
+        .int => try addInt(env, id, value),
+        .float => try addFloat(env, id, value),
         else => return error.UnableToAddSymbol,
     }
 }
 
 fn addInt(env: *Env, id: u64, value: i64) !void {
-    const index = env.ints.len;
-    try env.ints.append(value);
+    const index = env.ints.items.len;
+    try env.ints.append(env.allocator, value);
     try env.entries.append(env.allocator, Entry{
         .key = id,
         .tag = .int,
@@ -89,8 +94,8 @@ fn addInt(env: *Env, id: u64, value: i64) !void {
 }
 
 fn addFloat(env: *Env, id: u64, value: f64) !void {
-    const index = env.floats.len;
-    try env.floats.append(value);
+    const index = env.floats.items.len;
+    try env.floats.append(env.allocator, value);
     try env.entries.append(env.allocator, Entry{
         .key = id,
         .tag = .float,
@@ -105,10 +110,19 @@ pub fn addLambda(env: *Env, id: u64, value: builtins.NativeFn) !void {
         .data = .{ .lambda = value },
     });
 }
+pub fn addLambdaAssumeCapacity(env: *Env, id: u64, value: builtins.NativeFn) void {
+    env.entries.appendAssumeCapacity(Entry{
+        .key = id,
+        .tag = .lambda,
+        .data = .{ .lambda = value },
+    });
+}
 
 pub fn addBuiltins(env: *Env) !void {
-    try env.addLambda(Hashing.hash("+"), &builtins.add);
-    try env.addLambda(Hashing.hash("-"), &builtins.sub);
-    try env.addLambda(Hashing.hash("*"), &builtins.mul);
-    try env.addLambda(Hashing.hash("/"), &builtins.div);
+    try env.entries.ensureUnusedCapacity(env.allocator, 16);
+    env.addLambdaAssumeCapacity(Hashing.hash("+"), &builtins.add);
+    env.addLambdaAssumeCapacity(Hashing.hash("-"), &builtins.sub);
+    env.addLambdaAssumeCapacity(Hashing.hash("*"), &builtins.mul);
+    env.addLambdaAssumeCapacity(Hashing.hash("/"), &builtins.div);
+    env.addLambdaAssumeCapacity(Hashing.hash("def!"), &builtins.def);
 }

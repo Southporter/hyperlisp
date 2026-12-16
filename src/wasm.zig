@@ -47,8 +47,6 @@ export fn free(ptr: [*]u8, len: usize) void {
 }
 
 export fn eval(ptr: [*:0]u8, len: usize) u32 {
-    logUint(.debug, @intFromPtr(ptr));
-    logUint(.info, len);
     const input: [:0]const u8 = ptr[0..len :0];
     std.debug.assert(input[len] == 0);
 
@@ -87,4 +85,13 @@ var env: lib.Env = undefined;
 pub fn main() void {
     env = lib.Env.init(allocator);
     env.addBuiltins() catch unreachable;
+    env.addLambda(lib.hash("print"), &print) catch unreachable;
+}
+
+fn print(e: *lib.Env, ast: lib.Parser.Ast) lib.NativeFnError!lib.Value {
+    var out = std.ArrayList(u8).init(e.allocator);
+    defer out.deinit();
+    lib.print(out.writer(), ast) catch return lib.NativeFnError.Unknown;
+    sendString(out.items.ptr, out.items.len);
+    return lib.Value.Nil;
 }
